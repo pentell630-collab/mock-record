@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>모의고사 기록</title>
+  <style>
+    :root{ --border:#222; --muted:#666; --chip:#f3f3f3; }
+    body{
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", Arial, sans-serif;
+      margin:0; padding:18px; color:#111; background:#fff;
+    }
+    .wrap{ max-width: 1100px; margin: 0 auto; }
+    h1{ font-size: 20px; margin: 0 0 10px; }
+    .sub{ color: var(--muted); font-size: 13px; margin-bottom: 14px; line-height:1.5; }
+    .card{
+      border: 1px solid #ddd; border-radius: 12px; padding: 14px; margin-bottom: 14px;
+      background:#fff; box-shadow: 0 1px 10px rgba(0,0,0,.03);
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1.1fr 0.9fr 1.1fr 1.1fr 0.9fr 1.6fr;
+      gap:10px; align-items: end;
+    }
+    .field label{ display:block; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+    input, textarea{
+      width:100%; box-sizing:border-box; border: 1px solid #ccc; border-radius: 10px;
+      padding: 10px 10px; font-size: 14px; outline: none;
+    }
+    textarea{ min-height: 42px; resize: vertical; }
+    input:focus, textarea:focus{ border-color:#777; }
+    .btns{ display:flex; gap:10px; flex-wrap: wrap; margin-top: 10px; align-items:center; }
+    button{
+      border: 1px solid #222; background:#111; color:#fff; padding: 10px 12px;
+      border-radius: 10px; cursor: pointer; font-size: 13px;
+    }
+    button.secondary{ background:#fff; color:#111; border-color:#999; }
+    button.danger{ background:#b00020; border-color:#b00020; }
+    .chip{
+      display:inline-block; padding: 3px 8px; border-radius: 999px; background: var(--chip);
+      border: 1px solid #ddd; font-size: 12px;
+    }
+    table{
+      width:100%; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--border);
+      font-size: 14px;
+    }
+    th, td{
+      border: 1px solid var(--border); padding: 10px 8px; vertical-align: top; word-break: break-word;
+    }
+    th{ text-align:center; font-weight:700; }
+    td small{ color: var(--muted); }
+    .nowrap{ white-space: nowrap; }
+    .mono{ font-variant-numeric: tabular-nums; }
+    .actions{ display:flex; gap:8px; flex-wrap: wrap; }
+    .hint{ margin-top: 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .toprow th{ background:#fff; }
+    @media (max-width: 980px){ .grid{ grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>모의고사 기록</h1>
+  <div class="sub">
+    ✅ 기록은 <b>자동 저장</b>돼서 새로고침해도 남아 있어요(이 브라우저/기기 기준).<br/>
+    🔁 다른 기기(PC↔폰)로 옮기려면 <b>백업 파일(JSON)</b>을 내보내기/가져오기 하면 됩니다.
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="field">
+        <label>회차 (예: 2024년 9월)</label>
+        <input id="round" placeholder="예: 2024년 9월" />
+      </div>
+      <div class="field">
+        <label>80분 기준 점수 (100점 만점)</label>
+        <input id="score" type="number" min="0" max="100" placeholder="예: 100" />
+      </div>
+      <div class="field">
+        <label>못 푼 지문 - 비문학</label>
+        <input id="miss_non" placeholder="예: 첫 지문" />
+      </div>
+      <div class="field">
+        <label>못 푼 지문 - 문학</label>
+        <input id="miss_lit" placeholder="예: 고전소설" />
+      </div>
+      <div class="field">
+        <label>총 소요 시간 (분)</label>
+        <input id="time" type="number" min="0" placeholder="예: 95" />
+      </div>
+      <div class="field">
+        <label>피드백</label>
+        <textarea id="feedback" placeholder="예: 지문을 읽을 때 잘 모르겠어도 빨리빨리 넘어가기..."></textarea>
+      </div>
+    </div>
+
+    <div class="btns">
+      <button onclick="addOrUpdate()">기록 추가</button>
+      <button class="secondary" onclick="clearForm()">입력칸 비우기</button>
+
+      <span class="chip">내보내기/가져오기</span>
+      <button class="secondary" onclick="exportJSON()">백업(JSON) 내보내기</button>
+      <label class="chip" style="cursor:pointer;">
+        백업(JSON) 가져오기
+        <input id="jsonFile" type="file" accept="application/json" style="display:none;" onchange="importJSON(event)" />
+      </label>
+
+      <button class="secondary" onclick="exportCSV()">CSV 내보내기</button>
+      <label class="chip" style="cursor:pointer;">
+        CSV 가져오기
+        <input id="csvFile" type="file" accept=".csv" style="display:none;" onchange="importCSV(event)" />
+      </label>
+
+      <button class="danger" onclick="resetAll()">전체 삭제</button>
+    </div>
+
+    <div class="hint">
+      • 수정: 아래 표에서 “수정” → 위 입력칸에서 고치고 → “기록 추가”<br/>
+      • 저장 위치: 이 링크를 연 <b>브라우저/기기</b>에 저장됩니다(다른 브라우저/기기와 공유되지 않음).
+    </div>
+  </div>
+
+  <div class="card">
+    <table>
+      <colgroup>
+        <col style="width: 13%;">
+        <col style="width: 12%;">
+        <col style="width: 14%;">
+        <col style="width: 14%;">
+        <col style="width: 12%;">
+        <col style="width: 25%;">
+        <col style="width: 10%;">
+      </colgroup>
+      <thead>
+        <tr class="toprow">
+          <th rowspan="2">회차</th>
+          <th rowspan="2">80분 기준 점수<br/><small>(100점)</small></th>
+          <th colspan="2">못 푼 지문</th>
+          <th rowspan="2">총 소요 시간<br/><small>(분)</small></th>
+          <th rowspan="2">피드백</th>
+          <th rowspan="2">관리</th>
+        </tr>
+        <tr>
+          <th>비문학</th>
+          <th>문학</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // 각 후배가 "자기 기록"을 따로 저장할 수 있도록, URL 해시(#)를 키로 씁니다.
+  // 예: .../index.html#kim  -> kim의 저장공간, ...#park -> park의 저장공간
+  // 해시를 안 쓰면 기본 저장공간을 씁니다.
+  const NS = (location.hash || "#default").replace("#","").trim() || "default";
+  const KEY = "mock_records_v2_" + NS;
+
+  let editingId = null;
+
+  function load(){
+    try{ return JSON.parse(localStorage.getItem(KEY) || "[]"); }
+    catch(e){ return []; }
+  }
+  function save(rows){ localStorage.setItem(KEY, JSON.stringify(rows)); }
+
+  function esc(s){
+    return (s ?? "").toString()
+      .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+      .replaceAll('"',"&quot;").replaceAll("'","&#039;");
+  }
+
+  function render(){
+    const rows = load();
+    const tb = document.getElementById("tbody");
+    tb.innerHTML = "";
+    if(rows.length === 0){
+      tb.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#666; padding:18px;">
+        아직 기록이 없어요. 위에서 한 줄 추가해보세요!
+      </td></tr>`;
+      return;
+    }
+    rows.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="nowrap">${esc(r.round)}</td>
+        <td class="mono" style="text-align:center;">${esc(r.score)}</td>
+        <td>${esc(r.miss_non)}</td>
+        <td>${esc(r.miss_lit)}</td>
+        <td class="mono" style="text-align:center;">${esc(r.time)}</td>
+        <td>${esc(r.feedback).replaceAll("\\n","<br/>")}</td>
+        <td>
+          <div class="actions">
+            <button class="secondary" onclick="startEdit('${r.id}')">수정</button>
+            <button class="danger" onclick="removeRow('${r.id}')">삭제</button>
+          </div>
+        </td>`;
+      tb.appendChild(tr);
+    });
+  }
+
+  function getForm(){
+    return {
+      round: document.getElementById("round").value.trim(),
+      score: document.getElementById("score").value.trim(),
+      miss_non: document.getElementById("miss_non").value.trim(),
+      miss_lit: document.getElementById("miss_lit").value.trim(),
+      time: document.getElementById("time").value.trim(),
+      feedback: document.getElementById("feedback").value.trim(),
+    };
+  }
+  function setForm(v){
+    document.getElementById("round").value = v.round ?? "";
+    document.getElementById("score").value = v.score ?? "";
+    document.getElementById("miss_non").value = v.miss_non ?? "";
+    document.getElementById("miss_lit").value = v.miss_lit ?? "";
+    document.getElementById("time").value = v.time ?? "";
+    document.getElementById("feedback").value = v.feedback ?? "";
+  }
+  function clearForm(){ editingId = null; setForm({}); }
+
+  function addOrUpdate(){
+    const v = getForm();
+    if(!v.round){ alert("회차를 입력해줘!"); return; }
+    const rows = load();
+
+    if(editingId){
+      const i = rows.findIndex(x => x.id === editingId);
+      if(i >= 0) rows[i] = { ...rows[i], ...v };
+      editingId = null;
+    }else{
+      rows.unshift({ id: crypto.randomUUID(), ...v, created_at: new Date().toISOString() });
+    }
+    save(rows);
+    clearForm();
+    render();
+  }
+
+  function startEdit(id){
+    const rows = load();
+    const r = rows.find(x => x.id === id);
+    if(!r) return;
+    editingId = id;
+    setForm(r);
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  function removeRow(id){
+    if(!confirm("이 기록을 삭제할까요?")) return;
+    save(load().filter(x => x.id !== id));
+    render();
+  }
+  function resetAll(){
+    if(!confirm("정말 전체 기록을 삭제할까요? 되돌릴 수 없어요.")) return;
+    localStorage.removeItem(KEY);
+    clearForm();
+    render();
+  }
+
+  // JSON 백업/복구 (기기 이동에 가장 편함)
+  function exportJSON(){
+    const rows = load();
+    const payload = {
+      app: "mock-record",
+      version: 2,
+      namespace: NS,
+      exported_at: new Date().toISOString(),
+      rows
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `mock_records_${NS}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  function importJSON(ev){
+    const file = ev.target.files?.[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const obj = JSON.parse(reader.result.toString());
+        const incoming = Array.isArray(obj.rows) ? obj.rows : [];
+        // 기존 데이터에 앞쪽으로 합치기(중복 id는 덮어쓰기)
+        const existing = load();
+        const map = new Map(existing.map(r => [r.id, r]));
+        incoming.forEach(r => {
+          if(!r.id) r.id = crypto.randomUUID();
+          map.set(r.id, r);
+        });
+        const merged = Array.from(map.values())
+          .sort((a,b) => (b.created_at||"").localeCompare(a.created_at||""));
+        save(merged);
+        render();
+      }catch(e){
+        alert("JSON 파일을 읽을 수 없어요. 파일이 올바른지 확인해줘.");
+      }finally{
+        ev.target.value = "";
+      }
+    };
+    reader.readAsText(file, "utf-8");
+  }
+
+  // CSV
+  function exportCSV(){
+    const rows = load();
+    const header = ["회차","80분기준점수(100점)","못푼지문-비문학","못푼지문-문학","총소요시간(분)","피드백"];
+    const lines = [header];
+    rows.forEach(r => lines.push([
+      r.round ?? "", r.score ?? "", r.miss_non ?? "", r.miss_lit ?? "", r.time ?? "",
+      (r.feedback ?? "").replaceAll("\n","\\n")
+    ]));
+    const csv = lines.map(cols =>
+      cols.map(c => {
+        const s = (c ?? "").toString();
+        const needs = /[",\n]/.test(s);
+        const escaped = s.replaceAll('"','""');
+        return needs ? `"${escaped}"` : escaped;
+      }).join(",")
+    ).join("\n");
+    const blob = new Blob(["\ufeff" + csv], {type:"text/csv;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `mock_records_${NS}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function importCSV(ev){
+    const file = ev.target.files?.[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = reader.result.toString().replace(/^\uFEFF/, "");
+      const rows = parseCSV(text);
+      const data = rows.slice(1).filter(r => r.length >= 2 && (r[0] || r[1]));
+      const mapped = data.map(r => ({
+        id: crypto.randomUUID(),
+        round: r[0] ?? "",
+        score: r[1] ?? "",
+        miss_non: r[2] ?? "",
+        miss_lit: r[3] ?? "",
+        time: r[4] ?? "",
+        feedback: (r[5] ?? "").replaceAll("\\n","\n"),
+        created_at: new Date().toISOString()
+      }));
+      const existing = load();
+      save([...mapped, ...existing]);
+      render();
+      ev.target.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  }
+
+  function parseCSV(text){
+    const out = [];
+    let row = [], cell = "", i = 0, inQ = false;
+    while(i < text.length){
+      const ch = text[i];
+      if(inQ){
+        if(ch === '"'){
+          if(text[i+1] === '"'){ cell += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }else{ cell += ch; i++; continue; }
+      }else{
+        if(ch === '"'){ inQ = true; i++; continue; }
+        if(ch === ','){ row.push(cell); cell=""; i++; continue; }
+        if(ch === '\n'){ row.push(cell); out.push(row); row=[]; cell=""; i++; continue; }
+        if(ch === '\r'){ i++; continue; }
+        cell += ch; i++; continue;
+      }
+    }
+    row.push(cell); out.push(row);
+    return out;
+  }
+
+  // 첫 로드
+  document.title = `모의고사 기록 (${NS})`;
+  render();
+</script>
+</body>
+</html>
